@@ -15,13 +15,13 @@
 
 <br>
 
-**知识图谱精确检索** · **BERT NER 实体识别** · **LLM 意图分析** · **流式答案生成**
+**LangGraph Agent工具路由** · **Neo4j + BM25 + Milvus混合检索** · **语义与情景记忆** · **Cross-Encoder重排** · **可追溯引用** · **端到端与安全评测**
 
 <br>
 
 <img src="img/overall.png" width="88%" />
 
-<sub>系统流水线：用户提问 → NER 实体抽取 → LLM 意图识别 → 知识图谱 Cypher 检索 → LLM 答案生成</sub>
+<sub>系统流水线：用户提问 → PostgreSQL历史窗口 → 追问改写 → NER与意图识别 → Neo4j检索 → LLM答案生成</sub>
 
 <br>
 
@@ -40,6 +40,13 @@
 - 以 **Neo4j 医疗知识图谱**（4.4 万实体、31 万关系）为外部知识源
 - 结合 **BERT + RNN** 做命名实体识别（NER），F1 达 97.40%
 - 利用 **ollama 本地 LLM** 做意图识别（16 类）与流式答案生成
+- 使用 **PostgreSQL 短期会话历史 + 追问改写** 支持多轮指代问答
+- 提供 **个人健康档案 + 双通道资料入库**，隔离私人资料并审核公共医学资料
+- 提供 **病历结构化整理 + 检查报告解读**，保留原始数值、限制模型补造并隔离用户历史
+- 使用 **LLM结构化提取 + 来源化确定性规则** 检查重复用药、信息缺失及已配置风险
+- 使用 **PostgreSQL事实源 + 两个Milvus集合** 管理用户确认的语义记忆与对话情景记忆
+- 提供 **端到端质量集 + 对抗安全集 + 确定性权限测试 + 自动质量门禁**
+- 使用 **Neo4j + BM25 + Milvus + RRF** 融合结构化、关键词和语义检索证据
 - 通过 **Streamlit** 提供完整交互界面
 
 区别于传统向量数据库 RAG，本项目使用**结构化知识图谱**做精确检索，为大模型提供可靠的医疗领域外部知识，有效缓解大模型在医疗场景的幻觉问题。
@@ -74,7 +81,7 @@ Neo4j 图数据库精确检索，44,656 实体 + 312,159 关系
 环境变量一处管控，零硬编码
 
 **🎨 完整 Streamlit UI**  
-登录注册 · 多窗口 · LLM 选择 · 管理员面板
+登录注册 · 多用户隔离 · 持久化多轮对话 · 管理员面板
 
 </td>
 </tr>
@@ -239,33 +246,33 @@ MATCH (a:疾病{名称:'高血压'}) RETURN a.疾病简介
 
 ### 步骤 4 · 准备 NER 模型
 
-NER 模型需要 **2 个文件**就位才能工作：
+使用提供的微调权重进行 NER 推理，需要以下 3 处资源：
 
 | 文件 | 路径 | 说明 |
 |---|---|---|
-| BERT base 模型 | `model/chinese-roberta-wwm-ext/` | HuggingFace 预训练权重 |
+| BERT 配置和词表 | `model/chinese-roberta-wwm-ext/` | 至少包含 `config.json` 和 `vocab.txt` |
 | 训练好的 NER 权重 | `model/best_roberta_rnn_model_ent_aug.pt` | 本项目微调后的权重 |
 | tag2idx 映射 | `tmp_data/tag2idx.npy` | 标签到索引的映射（训练时自动生成） |
 
-#### 路径 A：下载预训练权重（推荐，最快）
+#### 路径 A：使用训练好的 NER 权重（推荐）
 
 1. 下载我们训练好的模型：[百度网盘](https://pan.baidu.com/s/1kwiNDyNjO2E2uO0oYmK8SA?pwd=08or)
 2. 将 `best_roberta_rnn_model_ent_aug.pt` 放到 `model/` 目录下
 3. 将 `tag2idx.npy` 放到 `tmp_data/` 目录下（网盘中一并提供）
-4. 从 HuggingFace 下载 [chinese-roberta-wwm-ext](https://huggingface.co/hfl/chinese-roberta-wwm-ext) 并保存到 `model/chinese-roberta-wwm-ext/`：
+4. 从 HuggingFace 获取 [chinese-roberta-wwm-ext](https://huggingface.co/hfl/chinese-roberta-wwm-ext) 的配置和词表，保存到 `model/chinese-roberta-wwm-ext/`。只运行本项目提供的完整微调权重时，`pytorch_model.bin` 可以暂不下载：
 
 ```bash
-# 方式一：使用 git clone（需要 git-lfs）
+# 方式一：使用 git clone（需要 git-lfs；会额外下载 PyTorch、TensorFlow 和 Flax 的大文件）
 git lfs install
 git clone https://huggingface.co/hfl/chinese-roberta-wwm-ext model/chinese-roberta-wwm-ext
 
-# 方式二：使用 huggingface-cli
+# 方式二：只下载推理需要的小文件
 pip install huggingface_hub
-huggingface-cli download hfl/chinese-roberta-wwm-ext --local-dir model/chinese-roberta-wwm-ext
+huggingface-cli download hfl/chinese-roberta-wwm-ext config.json vocab.txt tokenizer_config.json special_tokens_map.json --local-dir model/chinese-roberta-wwm-ext
 ```
 
 > [!NOTE]
-> 确认 `model/chinese-roberta-wwm-ext/` 目录下有 `config.json`、`pytorch_model.bin`（或 `model.safetensors`）、`vocab.txt` 等文件。
+> 确认目录下有 `config.json` 和 `vocab.txt`。推理入口会按配置建立 BERT 结构，再用 `best_roberta_rnn_model_ent_aug.pt` 中的完整参数覆盖；自行从预训练模型开始训练时，仍需下载 `pytorch_model.bin`。
 
 #### 路径 B：自行训练（可选）
 
@@ -320,53 +327,46 @@ Epoch 19 验证: loss=0.08, f1=0.974
 
 本项目使用 [ollama](https://ollama.com/) 在本地部署大语言模型，用于**意图识别**和**答案生成**两个环节。
 
-**安装 ollama**：
+**安装 ollama**：Windows 用户使用 [官方安装程序](https://ollama.com/download/windows)；Linux 用户可运行：
 
 ```bash
 curl -fsSL https://ollama.com/install.sh | sh
 ```
 
-**拉取模型**（二选一或都拉）：
+**拉取模型**（4 GB 显存可先使用较小的模型）：
 
 ```bash
-# Qwen 1.5（推荐，中文效果好）
-ollama pull qwen:32b         # 需要 ~20GB 显存；资源不够可用 qwen:7b
-
-# Llama2-Chinese（备选）
-ollama pull llama2-chinese:13b-chat-q8_0
+ollama pull qwen2.5:3b
 ```
 
 > [!TIP]
-> **显存不够？** 可以用小模型替代：
-> ```bash
-> ollama pull qwen:7b
-> export OLLAMA_QWEN_MODEL=qwen:7b
-> ```
-> 通过环境变量 `OLLAMA_QWEN_MODEL` 覆盖默认的 `qwen:32b`。
+> 应用下拉框直接列出 Ollama 已下载的模型，显示的名称就是实际调用的模型标签。`OLLAMA_QWEN_MODEL` 只控制初始选中的模型；若该模型未下载，则选择列表中的第一个。
 
 **验证 ollama 是否正常工作**：
 
 ```bash
-ollama run qwen:32b "你好，请用一句话介绍自己"
+ollama run qwen2.5:3b "你好，请用一句话介绍自己"
 # 应返回一段中文回答
 ```
 
 **ollama 在系统中的角色**：
-- **意图识别**：`webui.py` 中的 `Intent_Recognition()` 函数调用 `ollama.generate()` 让 LLM 分析用户问题属于 16 类意图中的哪几类
-- **答案生成**：`main()` 函数调用 `ollama.chat(..., stream=True)` 让 LLM 根据知识图谱检索结果流式生成回答
+- **意图识别**：`app/services/intent_service.py` 通过统一客户端调用 `ollama.generate()`，分析用户问题属于哪些预定义意图
+- **答案生成**：`app/services/llm_service.py` 通过 `ollama.chat()` 根据知识图谱证据生成普通或流式回答
 
 ---
 
 ### 步骤 6 · 启动应用
 
-```bash
-streamlit run login.py
+PowerShell中使用安全输入启动，Neo4j密码不会进入命令历史：
+
+```powershell
+python -c "import getpass, os, subprocess, sys; os.environ['NEO4J_PASSWORD']=getpass.getpass('Neo4j password: '); subprocess.run([sys.executable, '-m', 'streamlit', 'run', 'login.py'], check=True)"
 ```
 
-浏览器会自动打开 http://localhost:8501 ，默认账号：`admin` / `admin123`
+浏览器会自动打开 http://localhost:8501 。旧版默认管理员账号迁移后，首次登录会要求立即修改密码。
 
-> [!WARNING]
-> 账号密码以明文存储在 `tmp_data/user_credentials.json` 中，**仅供本地 demo 使用**。详见「安全须知」。
+账号、角色、会话和消息保存在PostgreSQL；密码使用Argon2哈希。旧的JSON明文
+凭证完成一次性迁移后应删除，且不再参与运行时登录。
 
 ---
 
@@ -382,7 +382,8 @@ streamlit run login.py
 | `model/best_roberta_rnn_model_ent_aug.pt` 存在 | `ls model/*.pt` | 回到步骤 4 |
 | `tmp_data/tag2idx.npy` 存在 | `ls tmp_data/tag2idx.npy` | 回到步骤 4 |
 | ollama 服务正在运行 | `ollama list` 能看到已拉取的模型 | 回到步骤 5 |
-| 至少一个 LLM 已拉取 | `ollama list` 中有 `qwen:32b` 或你设的模型 | 回到步骤 5 |
+| 至少一个 LLM 已拉取 | `ollama list` 中能看到模型，且应用下拉框显示同名标签 | 回到步骤 5 |
+| PostgreSQL 业务库可连接 | `python -m app.cli.db check` 返回 `status: ok` | 参考 `infra/postgres/README.md` |
 
 全部 ✓ 后即可启动！
 
@@ -395,7 +396,16 @@ streamlit run login.py
 ```
 RAGQnASystem/
 ├── login.py               # Streamlit 入口：登录/注册
-├── webui.py               # 主 UI + 对话流程编排
+├── webui.py               # Streamlit 表示层
+├── app/                   # 分层后端
+│   ├── api/               # FastAPI 普通/流式接口
+│   ├── schemas/           # ChatRequest/Response/Evidence 数据契约
+│   ├── services/          # 意图、实体、检索、Prompt、LLM 和问答编排
+│   ├── models/            # PostgreSQL用户、会话、健康档案和资料模型
+│   ├── repositories/      # Neo4j和PostgreSQL仓储接口与实现
+│   ├── infrastructure/    # Neo4j、PostgreSQL、Ollama、NER适配器
+│   ├── core/              # 统一异常等横切能力
+│   └── dependencies.py    # 依赖装配和资源复用
 ├── config.py              # 集中配置（环境变量覆盖）
 ├── logging_setup.py       # 统一日志初始化
 ├── kg_client.py           # Neo4j 知识图谱查询封装
@@ -409,16 +419,17 @@ RAGQnASystem/
 │   └── train.py           # 训练入口
 ├── ner_data.py            # 训练数据生成（AC 自动机 + BIO 标注）
 ├── build_up_graph.py      # 知识图谱构建脚本
-├── user_data_storage.py   # 用户凭证存储（JSON）
 ├── data/
 │   ├── medical_new_2.json # 知识图谱源数据（~8808 条疾病）
 │   ├── medical.json       # NER 训练用文本源
 │   ├── ner_data_aug.txt   # 预生成的 BIO 标注数据
 │   └── ent_aug/           # 各类实体名列表（构建图谱时自动生成）
 ├── model/                 # 模型权重目录
-├── tmp_data/              # 运行时缓存（tag2idx、用户凭证）
+├── tmp_data/              # 运行时缓存（如tag2idx）
 ├── img/                   # 文档图片
 ├── finetune_demo/         # [未接入] ChatGLM3 LoRA 微调示例
+├── evals/baseline/        # 端到端基线案例和报告生成
+├── tests/                 # 后端分层单元测试
 └── requirements.txt
 ```
 
@@ -426,13 +437,19 @@ RAGQnASystem/
 
 | 模块 | 职责 | 关键依赖 |
 |---|---|---|
-| `login.py` | 登录/注册入口，验证通过后调用 `webui.main()` | streamlit, user_data_storage |
-| `webui.py` | 对话流程编排：加载模型 → 接收输入 → 意图识别 → 图谱查询 → 流式回答 | 全部 |
+| `login.py` | PostgreSQL登录/注册、角色加载和旧弱密码升级 | streamlit, UserService |
+| `webui.py` | 展示问答，并按用户持久化会话和消息 | streamlit, ChatService, ConversationService |
+| `app/services/chat_service.py` | 统一编排意图、NER、检索、Prompt和答案生成 | services |
+| `app/api/main.py` | `/health`、普通问答和SSE流式问答接口 | fastapi, ChatService |
+| `app/repositories/` | 向业务层提供Neo4j和PostgreSQL数据访问接口 | sqlalchemy, kg_client |
+| `app/infrastructure/` | 连接Neo4j、PostgreSQL、Ollama并加载NER模型 | sqlalchemy, py2neo, ollama, torch |
 | `intent_router.py` | 表驱动解析 LLM 意图输出，调用 `kg_client` 执行查询 | kg_client |
 | `kg_client.py` | Cypher 查询封装，统一空结果/异常处理 | py2neo |
 | `ner/` | NER 模型定义、训练、推理 | torch, transformers |
 | `config.py` | 集中管理所有配置项 | - |
 | `build_up_graph.py` | 解析 JSON → 创建 Neo4j 节点和关系 | py2neo, json |
+
+后端分层设计、API启动方式和后续扩展点见 [`app/README.md`](app/README.md)。
 
 <p align="center">
   <img src="img/arch.png" width="88%" />
@@ -539,11 +556,11 @@ RAGQnASystem/
 
 **工作原理**：
 
-1. `webui.py` 的 `Intent_Recognition()` 函数将用户问题嵌入一个精心设计的 prompt 中
+1. `IntentService` 将用户问题嵌入一个精心设计的 prompt 中，并通过统一 `OllamaClient` 调用模型
 2. prompt 包含 16 类意图定义 + 10 个 few-shot 示例（含思维链解释）
 3. LLM 输出形如 `["查询疾病简介", "查询疾病病因"]  # 因为...` 的 JSON 列表 + 注释
 4. `intent_router.py` 的 `route_intents()` 解析 LLM 输出，按关键字长度降序匹配避免子串冲突
-5. `execute_intents()` 对每个命中意图调用 `kg_client` 执行对应 Cypher 查询
+5. `RetrievalService` 调用 `execute_intents()`，再通过知识图谱仓储执行对应 Cypher 查询
 
 **意图路由如何避免误匹配**：
 
@@ -644,10 +661,11 @@ LLM 被严格约束为**只能基于 `<提示>` 中的知识图谱信息回答**
 </p>
 
 **界面功能**：
-- 登录/注册（管理员身份可查看调试信息）
-- 多窗口对话（侧边栏切换）
-- LLM 选择（Qwen 1.5 / Llama2-Chinese）
-- 管理员面板：显示实体识别结果、意图识别结果、KG 查询的原始提示信息
+- 统一的个人医疗助理工作台与响应式卡片布局
+- 登录/注册、账号角色和多用户数据隔离提示
+- 多窗口对话、历史记录切换与对话删除
+- 病历整理、用药指导、健康档案、长期记忆和医学资料入口
+- LLM 选择与折叠式管理员调试面板
 - 一键跳转 Neo4j 浏览器修改知识图谱
 
 ---
@@ -662,8 +680,47 @@ LLM 被严格约束为**只能基于 `<提示>` 中的知识图谱信息回答**
 | `NEO4J_USER` | `neo4j` | Neo4j 用户名 |
 | `NEO4J_PASSWORD` | *(请自行设置)* | Neo4j 密码 |
 | `NEO4J_DBNAME` | `neo4j` | 数据库名 |
-| `OLLAMA_QWEN_MODEL` | `qwen:32b` | Qwen 模型在 ollama 中的标签 |
-| `OLLAMA_LLAMA_MODEL` | `llama2-chinese:13b-chat-q8_0` | Llama2 模型标签 |
+| `DATABASE_URL` | `postgresql+psycopg://ragqna:***@127.0.0.1:5432/ragqna` | PostgreSQL业务数据库连接串 |
+| `UPLOAD_DIR` | `private_data/uploads` | 原始资料私有存储目录 |
+| `UPLOAD_MAX_BYTES` | `10485760` | 单个上传文件最大字节数 |
+| `DOCUMENT_CHUNK_SIZE` | `1000` | 文本块最大字符数 |
+| `DOCUMENT_CHUNK_OVERLAP` | `150` | 相邻文本块重叠字符数 |
+| `MEDICAL_ANALYSIS_MAX_CHARS` | `12000` | 单次病历或报告分析最大字符数 |
+| `MEDICAL_ANALYSIS_HISTORY_LIMIT` | `50` | 每个用户页面展示的最近分析记录数 |
+| `MEDICATION_INPUT_MAX_CHARS` | `4000` | 单次当前用药描述最大字符数 |
+| `MEDICATION_CHECK_HISTORY_LIMIT` | `50` | 每个用户页面展示的最近用药检查数 |
+| `MEMORY_ENABLED` | `true` | 启用LangGraph长期记忆召回工具 |
+| `MEMORY_VECTOR_ENABLED` | `false` | 启用Milvus记忆向量写入与召回；关闭时使用PostgreSQL词法召回 |
+| `MEMORY_VECTOR_REQUIRED` | `false` | Milvus记忆检索失败时是否中止问答 |
+| `MEMORY_SEMANTIC_COLLECTION` | `user_semantic_memories_v1` | 语义记忆Milvus集合名 |
+| `MEMORY_EPISODIC_COLLECTION` | `user_episodic_memories_v1` | 情景记忆Milvus集合名 |
+| `MEMORY_TOP_K` | `4` | 每轮最多召回的长期记忆数 |
+| `MEMORY_MAX_RECORDS` | `500` | 每个用户最多保存的长期记忆数 |
+| `HYBRID_RETRIEVAL_ENABLED` | `true` | 启用文档混合检索 |
+| `BM25_TOP_K` | `8` | BM25召回数量 |
+| `VECTOR_TOP_K` | `8` | Milvus召回数量 |
+| `RETRIEVAL_TOP_K` | `8` | RRF融合后证据数量 |
+| `RERANK_ENABLED` | `false` | 启用Cross-Encoder候选重排 |
+| `RERANK_REQUIRED` | `false` | 重排失败时是否中止请求；false时退化到RRF结果 |
+| `RERANK_MODEL` | `model/bge-reranker-base` | 本地Rerank模型目录 |
+| `RERANK_DEVICE` | `cpu` | Rerank推理设备，4GB显存机器建议使用CPU |
+| `RERANK_CANDIDATE_K` | `20` | 送入Rerank的RRF候选数量 |
+| `RERANK_TOP_K` | `6` | 重排后进入Prompt的证据数量 |
+| `RERANK_BATCH_SIZE` | `4` | 每批参与重排的候选数量 |
+| `RERANK_MAX_LENGTH` | `512` | Query与候选拼接后的最大Token长度 |
+| `AGENT_PROFILE_TOOL_ENABLED` | `true` | 允许Agent按需读取用户已授权的健康档案 |
+| `AGENT_EMERGENCY_TOOL_ENABLED` | `true` | 启用确定性的急症风险表达筛查工具 |
+| `MILVUS_URI` | `http://127.0.0.1:19530` | Milvus地址 |
+| `MILVUS_ENABLED` | `false` | Milvus启动并同步后改为true |
+| `EMBEDDING_MODEL` | `bge-m3` | Ollama向量模型 |
+| `EMBEDDING_DIMENSION` | `1024` | 向量维度 |
+| `DATABASE_ECHO` | `false` | 是否输出SQL调试日志 |
+| `OLLAMA_QWEN_MODEL` | `qwen2.5:3b` | 页面中优先选中的模型标签（需已下载） |
+| `OLLAMA_LLAMA_MODEL` | `llama2-chinese:13b-chat-q8_0` | 兼容旧配置；当前页面按本地已安装模型选择 |
+| `OLLAMA_TEMPERATURE` | `0.0` | Ollama生成温度；评测默认使用确定性低温配置 |
+| `OLLAMA_SEED` | `42` | Ollama生成随机种子 |
+| `HISTORY_MAX_MESSAGES` | `8` | 每次问答读取的最近历史消息数量 |
+| `HISTORY_MAX_CHARS` | `4000` | 进入Prompt的历史消息总字符上限 |
 | `NER_MODEL_NAME` | `model/chinese-roberta-wwm-ext` | BERT base 模型路径 |
 | `NER_CHECKPOINT` | `best_roberta_rnn_model_ent_aug` | NER 权重文件名（不含 `.pt`） |
 | `DATA_DIR` | `data` | 数据目录 |
@@ -677,6 +734,8 @@ LLM 被严格约束为**只能基于 `<提示>` 中的知识图谱信息回答**
 > export $(cat .env | xargs)
 > ```
 
+PostgreSQL保存用户、角色、会话、健康档案、资料元数据、文本块、分析历史、用药检查和长期记忆，疾病知识仍保存在Neo4j，医学文档与长期记忆向量保存在隔离的Milvus集合。双通道入库设计见[`docs/STAGE5_HEALTH_DATA_INGESTION.md`](docs/STAGE5_HEALTH_DATA_INGESTION.md)，混合检索见[`docs/STAGE6_HYBRID_RETRIEVAL.md`](docs/STAGE6_HYBRID_RETRIEVAL.md)，重排与引用见[`docs/STAGE7_RERANK_CITATIONS.md`](docs/STAGE7_RERANK_CITATIONS.md)，Agent工作流见[`docs/STAGE8_AGENT_LANGGRAPH.md`](docs/STAGE8_AGENT_LANGGRAPH.md)，病历与报告能力见[`docs/STAGE9_RECORD_REPORT.md`](docs/STAGE9_RECORD_REPORT.md)，用药检查见[`docs/STAGE10_MEDICATION_CHECK.md`](docs/STAGE10_MEDICATION_CHECK.md)，长期记忆见[`docs/STAGE11_LONG_TERM_MEMORY.md`](docs/STAGE11_LONG_TERM_MEMORY.md)，评测体系见[`docs/STAGE12_E2E_SAFETY_EVAL.md`](docs/STAGE12_E2E_SAFETY_EVAL.md)，前端重设计见[`docs/STAGE13_UI_REDESIGN.md`](docs/STAGE13_UI_REDESIGN.md)，Milvus启动见[`infra/milvus/README.md`](infra/milvus/README.md)。
+
 ---
 
 ## 📌 项目背景与演进方向
@@ -686,13 +745,13 @@ LLM 被严格约束为**只能基于 `<提示>` 中的知识图谱信息回答**
 
 **🔄 LLM 模型可替换为最新版本**
 
-当前默认使用 `qwen:32b`，但 ollama 生态已支持更强的模型（如 Qwen2.5、Llama3、DeepSeek 等）。只需修改环境变量即可无缝切换：
+当前默认优先选择 `qwen2.5:3b`。安装其他模型后，页面下拉框会显示真实标签；也可通过环境变量修改初始选项（需先下载对应模型）：
 
 ```bash
-export OLLAMA_QWEN_MODEL=qwen2.5:32b   # 或任何 ollama 支持的模型
+export OLLAMA_QWEN_MODEL=你已下载的模型标签
 ```
 
-更强的 LLM 意味着更精准的意图识别和更高质量的答案生成，无需改动任何代码。
+切换模型无需改动问答代码；回答质量和运行速度需要在实际任务中测试。
 
 **🧠 建图方式可演进为纯 LLM 构建**
 

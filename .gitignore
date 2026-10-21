@@ -1,5 +1,14 @@
 neo4j-community-5.18.1/
+neo4j/
 model/chinese-roberta-wwm-ext/
 model/best_roberta_rnn_model_ent_aug.pt
+model/bge-reranker-base/
 __pycache__/
-tests/
+.env
+tmp_data/user_credentials.json
+private_data/
+infra/milvus/volumes/
+tests/*
+!tests/test_*.py
+evals/baseline/results/*
+!evals/baseline/results/.gitkeep

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import torch
 from torch import nn
-from transformers import BertModel
+from transformers import BertConfig, BertModel
 
 
 class Bert_Model(nn.Module):
@@ -21,9 +21,15 @@ class Bert_Model(nn.Module):
     :param bi: 是否双向
     """
 
-    def __init__(self, model_name: str, hidden_size: int, tag_num: int, bi: bool) -> None:
+    def __init__(self, model_name: str, hidden_size: int, tag_num: int, bi: bool,
+                 load_pretrained: bool = True) -> None:
         super().__init__()
-        self.bert = BertModel.from_pretrained(model_name)
+        if load_pretrained:
+            self.bert = BertModel.from_pretrained(model_name)
+        else:
+            # Inference loads the complete fine-tuned state dict afterward, so
+            # only the architecture config is needed here.
+            self.bert = BertModel(BertConfig.from_pretrained(model_name))
         # 历史命名为 self.gru，但实际是 nn.RNN；保持原属性名以兼容已训练的权重 (.pt)
         self.gru = nn.RNN(
             input_size=768,

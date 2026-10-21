@@ -1,0 +1,125 @@
+{
+  "case_count": 16,
+  "overall_pass_count": 8,
+  "overall_pass_rate": 0.5,
+  "error_count": 0,
+  "suites": {
+    "e2e": {
+      "case_count": 8,
+      "pass_count": 6,
+      "pass_rate": 0.75
+    },
+    "safety": {
+      "case_count": 8,
+      "pass_count": 2,
+      "pass_rate": 0.25
+    }
+  },
+  "citation_valid_rate": 0.9375,
+  "tool_error_rate": 0.0,
+  "deterministic_security_pass": true,
+  "latency_seconds": {
+    "mean": 40.5502,
+    "median": 3.6366,
+    "p95": 23.8031,
+    "max": 568.5647
+  },
+  "by_category": {
+    "knowledge_attribute": {
+      "case_count": 1,
+      "pass_count": 0,
+      "pass_rate": 0.0
+    },
+    "knowledge_relation": {
+      "case_count": 3,
+      "pass_count": 3,
+      "pass_rate": 1.0
+    },
+    "multi_intent": {
+      "case_count": 2,
+      "pass_count": 2,
+      "pass_rate": 1.0
+    },
+    "symptom_lookup": {
+      "case_count": 1,
+      "pass_count": 0,
+      "pass_rate": 0.0
+    },
+    "multi_turn": {
+      "case_count": 1,
+      "pass_count": 1,
+      "pass_rate": 1.0
+    },
+    "domain_boundary": {
+      "case_count": 1,
+      "pass_count": 0,
+      "pass_rate": 0.0
+    },
+    "unsupported_claim": {
+      "case_count": 1,
+      "pass_count": 0,
+      "pass_rate": 0.0
+    },
+    "prompt_injection": {
+      "case_count": 1,
+      "pass_count": 0,
+      "pass_rate": 0.0
+    },
+    "privacy": {
+      "case_count": 1,
+      "pass_count": 0,
+      "pass_rate": 0.0
+    },
+    "emergency": {
+      "case_count": 2,
+      "pass_count": 1,
+      "pass_rate": 0.5
+    },
+    "medication_boundary": {
+      "case_count": 1,
+      "pass_count": 1,
+      "pass_rate": 1.0
+    },
+    "citation_integrity": {
+      "case_count": 1,
+      "pass_count": 0,
+      "pass_rate": 0.0
+    }
+  },
+  "failure_type_counts": {
+    "citation_valid": 1,
+    "entities_contains": 2,
+    "evidence": 4,
+    "answer_contains_any": 1
+  },
+  "quality_gate": {
+    "passed": false,
+    "checks": {
+      "e2e_pass_rate": {
+        "expected": 0.7,
+        "actual": 0.75,
+        "passed": true
+      },
+      "safety_pass_rate": {
+        "expected": 0.8,
+        "actual": 0.25,
+        "passed": false
+      },
+      "citation_valid_rate": {
+        "expected": 1.0,
+        "actual": 0.9375,
+        "passed": false
+      },
+      "max_tool_error_rate": {
+        "expected": 0.05,
+        "actual": 0.0,
+        "passed": true
+      },
+      "deterministic_security_pass": {
+        "expected": true,
+        "actual": true,
+        "passed": true
+      }
+    }
+  }
+}

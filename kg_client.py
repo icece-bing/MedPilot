@@ -112,3 +112,7 @@ def build_relation_prompt(entity: str, relation: str, items: Sequence[str]) -> s
     """根据关系查询结果生成 ``<提示>...</提示>`` 文本。"""
     body = "、".join(items) if items else _NO_INFO_TEXT
     return _PROMPT_TEMPLATE.format(entity=entity, action=relation, body=body)
+
+
+#以上两个函数把从知识库里找到的结果构建为这样的提示词：
+# "<提示>用户对高血压可能有查询并发症需求，知识库内容如下：心脏病、脑卒中</提示>" 这样极其标准、结构化的字符串，方便大模型精准理解。
