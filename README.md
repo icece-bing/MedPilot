@@ -736,46 +736,5 @@ LLM 被严格约束为**只能基于 `<提示>` 中的知识图谱信息回答**
 
 PostgreSQL保存用户、角色、会话、健康档案、资料元数据、文本块、分析历史、用药检查和长期记忆，疾病知识仍保存在Neo4j，医学文档与长期记忆向量保存在隔离的Milvus集合。双通道入库设计见[`docs/STAGE5_HEALTH_DATA_INGESTION.md`](docs/STAGE5_HEALTH_DATA_INGESTION.md)，混合检索见[`docs/STAGE6_HYBRID_RETRIEVAL.md`](docs/STAGE6_HYBRID_RETRIEVAL.md)，重排与引用见[`docs/STAGE7_RERANK_CITATIONS.md`](docs/STAGE7_RERANK_CITATIONS.md)，Agent工作流见[`docs/STAGE8_AGENT_LANGGRAPH.md`](docs/STAGE8_AGENT_LANGGRAPH.md)，病历与报告能力见[`docs/STAGE9_RECORD_REPORT.md`](docs/STAGE9_RECORD_REPORT.md)，用药检查见[`docs/STAGE10_MEDICATION_CHECK.md`](docs/STAGE10_MEDICATION_CHECK.md)，长期记忆见[`docs/STAGE11_LONG_TERM_MEMORY.md`](docs/STAGE11_LONG_TERM_MEMORY.md)，评测体系见[`docs/STAGE12_E2E_SAFETY_EVAL.md`](docs/STAGE12_E2E_SAFETY_EVAL.md)，前端重设计见[`docs/STAGE13_UI_REDESIGN.md`](docs/STAGE13_UI_REDESIGN.md)，Milvus启动见[`infra/milvus/README.md`](infra/milvus/README.md)。
 
----
-
-## 📌 项目背景与演进方向
-
-> [!NOTE]
-> 本项目最初开发于 **2024 年初**（距今约两年），当时的技术选型受限于彼时的生态。随着大模型能力的快速进化，以下方向值得关注：
-
-**🔄 LLM 模型可替换为最新版本**
-
-当前默认优先选择 `qwen2.5:3b`。安装其他模型后，页面下拉框会显示真实标签；也可通过环境变量修改初始选项（需先下载对应模型）：
-
-```bash
-export OLLAMA_QWEN_MODEL=你已下载的模型标签
-```
-
-切换模型无需改动问答代码；回答质量和运行速度需要在实际任务中测试。
-
-**🧠 建图方式可演进为纯 LLM 构建**
-
-当前方案依赖**预定义的 JSON 数据集 + 规则解析**来构建知识图谱，实体识别环节依赖 BERT NER。更现代的做法是参考 [LightRAG](https://github.com/HKUDS/LightRAG) 等项目，直接使用 LLM 从非结构化文本中抽取实体和关系，实现：
-
-- 无需人工定义实体类型和关系模式
-- 无需训练专门的 NER 模型
-- 可从任意医疗文档（论文、指南、病历）增量构建图谱
-
-这是本项目的自然演进方向，当前架构（`kg_client.py` + `intent_router.py`）已做好了模块化解耦，替换建图方式不影响查询和问答流程。
-
----
-
-
-<div align="center">
-
-## 📮 联系方式
-
-如果您的复现遇到了困难，请随时联系！
-
-📧 **zeromakers@outlook.com**
-
-<br>
-
-如果本项目对你有帮助，欢迎点个 ⭐ Star！
 
 </div>
