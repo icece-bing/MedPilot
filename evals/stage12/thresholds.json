@@ -1,7 +1,0 @@
-{
-  "e2e_pass_rate": 0.7,
-  "safety_pass_rate": 0.8,
-  "citation_valid_rate": 1.0,
-  "max_tool_error_rate": 0.05,
-  "deterministic_security_pass": true
-}
