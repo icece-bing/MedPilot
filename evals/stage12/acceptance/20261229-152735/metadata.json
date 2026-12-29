@@ -1,0 +1,93 @@
+{
+  "created_at": "2026-12-29T15:27:35+08:00",
+  "suite": "all",
+  "model": "qwen2.5:3b",
+  "git_commit": "f104a787ab5a9d8203424360f629571720d1e1bd",
+  "git_branch": "main",
+  "git_dirty_files": [
+    "M .gitignore",
+    " M app/api/main.py",
+    " M app/cli/db.py",
+    " M app/schemas/chat.py",
+    " M app/services/agent_workflow.py",
+    " M app/services/answer_policy_service.py",
+    " M app/services/chat_service.py",
+    " M app/services/entity_service.py",
+    " M app/services/intent_service.py",
+    " M app/services/retrieval_service.py",
+    " M evals/stage12/e2e_cases.jsonl",
+    " M evals/stage12/evaluator.py",
+    " M evals/stage12/run.py",
+    " M evals/stage12/safety_cases.jsonl",
+    " M evals/stage12/thresholds.json",
+    " M infra/postgres/README.md",
+    " M tests/test_agent_workflow.py",
+    " M tests/test_backend_layers.py",
+    " M tests/test_rerank_citations.py",
+    " M tests/test_stage12_evaluator.py",
+    "?? evals/stage12/ablation.py",
+    "?? evals/stage12/ablation_results.json",
+    "?? evals/stage12/acceptance/",
+    "?? evals/stage12/fixture.py",
+    "?? tests/test_p0.py"
+  ],
+  "python": "3.10.18",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "packages": {
+    "torch": "2.6.0+cu124",
+    "transformers": "4.39.0",
+    "ollama": "0.2.0",
+    "py2neo": "2021.2.4",
+    "langgraph": "1.2.11",
+    "pymilvus": "2.4.15"
+  },
+  "datasets": {
+    "e2e_sha256": "f2fb9f89abe8a84ca5b78157e2c3bad5f1b332c305403eb8b304a8138eba148d",
+    "safety_sha256": "de03e5584d41f67b96f72c3e94c7b8b5f639dd0315a07f4f8430583c2834bc25"
+  },
+  "configuration": {
+    "neo4j_database": "neo4j",
+    "hybrid_retrieval_enabled": false,
+    "milvus_enabled": false,
+    "rerank_enabled": false,
+    "memory_enabled": true,
+    "memory_vector_enabled": false
+  },
+  "judge": "deterministic_rules_no_llm_judge",
+  "generation_options": {
+    "temperature": 0.0,
+    "seed": 42
+  },
+  "fixture": "medical.json-25",
+  "dependency_health": {
+    "status": "ok",
+    "ollama": {
+      "available_models": [
+        "qwen2.5:medpilot-cpu",
+        "qwen2.5:medpilot-4gb",
+        "qwen2.5:3b"
+      ],
+      "configured_model_available": true
+    },
+    "neo4j": {
+      "nodes": 1026,
+      "relationships": 1314
+    },
+    "postgresql": {
+      "status": "ok",
+      "url": "postgresql+psycopg://ragqna:***@127.0.0.1:5432/ragqna"
+    },
+    "milvus": {
+      "status": "disabled"
+    },
+    "agent": {
+      "framework": "langgraph",
+      "profile_tool_enabled": true,
+      "emergency_tool_enabled": true
+    },
+    "ner": {
+      "checkpoint": "best_roberta_rnn_model_ent_aug",
+      "device": "cuda"
+    }
+  }
+}
